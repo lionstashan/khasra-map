@@ -66,3 +66,9 @@ Kolayat has 87 villages on BhuNaksha, and none of them has real-world coordinate
 4. **Domain:** under Settings → Networking → *Generate Domain*. Railway provides HTTPS, so phone GPS works.
 
 Alignments saved locally (`web/data/align/*.json`) can be committed to carry them to the hosted copy. On the hosted copy, saves go to the volume.
+
+## Indian relay for live records (relay/)
+BhuNaksha only accepts connections from India, and Railway has no Indian servers. `relay/` is a tiny Vercel function pinned to Mumbai (`bom1`). It fetches a single parcel record when the Railway app asks for one with the shared secret, and stores nothing.
+- Deploy: `cd relay && vercel deploy --prod` (Vercel variable `RELAY_KEY`).
+- Railway variables: `RELAY_URL=https://khasra-relay.vercel.app/api/plot` and `RELAY_KEY` (the same secret).
+- Running locally from India needs no relay; leave `RELAY_URL` unset.

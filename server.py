@@ -22,6 +22,7 @@ SESSION.headers["User-Agent"] = "Mozilla/5.0 (khasra-map; personal use; low volu
 VILLAGES = {v["id"]: v for v in json.load(open(os.path.join(WEB, "data", "villages.json"), encoding="utf-8"))}
 _last = [0.0]; _lock = threading.Lock()
 APP_USER, APP_PASSWORD = os.environ.get("APP_USER", ""), os.environ.get("APP_PASSWORD", "")
+RELAY_URL, RELAY_KEY = os.environ.get("RELAY_URL", ""), os.environ.get("RELAY_KEY", "")
 ALIGN_DIR = os.path.join(os.environ.get("DATA_DIR") or os.path.join(WEB, "data"), "align")
 
 
@@ -30,6 +31,10 @@ def bn_get(path, **params):
         wait = 1.0 - (time.time() - _last[0])
         if wait > 0: time.sleep(wait)
         _last[0] = time.time()
+    if RELAY_URL and path == "ScalarDatahandler":   # hosted outside India: go through the Indian relay (BhuNaksha geo-blocks)
+        r = SESSION.get(RELAY_URL, params=dict(levels=params["levels"], plotno=params["plotno"]),
+                        headers={"x-relay-key": RELAY_KEY}, timeout=30)
+        r.raise_for_status(); return r.json()
     r = SESSION.get(BN + path, params=params, timeout=15); r.raise_for_status(); return r.json()
 
 
