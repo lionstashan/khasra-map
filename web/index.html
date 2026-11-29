@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kolayat Khasra Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#ffffff;--fg:#1d1f22;--mut:#5d6570;--line:#d8dce1;--card:#f4f5f7;--acc:#1f5fa8;--warn:#8a4b00}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15171a;--fg:#e7e9ec;--mut:#9aa3ad;--line:#2d3238;--card:#1e2126;--acc:#7fb0ea;--warn:#f0b35a}}
+:root[data-theme=dark]{--bg:#15171a;--fg:#e7e9ec;--mut:#9aa3ad;--line:#2d3238;--card:#1e2126;--acc:#7fb0ea;--warn:#f0b35a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+header b{font-size:15px;margin-right:4px}
+select,input,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+input{width:9em}button{cursor:pointer}button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+#wrap{flex:1;position:relative;min-height:300px}#map{position:absolute;inset:0}
+#note{font-size:12px;color:var(--warn);padding:4px 10px;border-bottom:1px solid var(--line)}
+#align{position:absolute;z-index:1000;right:10px;top:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:250px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#align .g{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}
+#align button{padding:6px 4px;font-size:13px}#align .mut{color:var(--mut);font-size:12px}
+.pop h3{margin:0 0 4px;font-size:16px}.pop .mut{color:#5d6570;font-size:12px}
+.pop .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pop a.b,.pop button.b{display:inline-block;padding:6px 8px;border-radius:6px;border:1px solid #c9ced5;background:#f4f5f7;color:#1d1f22;text-decoration:none;font-size:13px;cursor:pointer}
+.pop a.nav{background:#1f5fa8;color:#fff;border-color:#1f5fa8}
+.pop .live{margin-top:8px;font-size:13px;max-height:180px;overflow:auto;border-top:1px solid #e3e6ea;padding-top:6px}
+.lbl{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;font-size:11px;text-shadow:0 0 3px #000,0 0 2px #000}
+.lbl:before{display:none}
+@media (max-width:600px){#align{left:10px;right:10px;width:auto;top:auto;bottom:10px}}
+</style>
+</head>
+<body>
+<header>
+  <b>Kolayat Khasra Map</b>
+  <select id="vill" aria-label="Village"></select>
+  <input id="kh" list="khlist" placeholder="Khasra no." aria-label="Khasra number" autocomplete="off">
+  <datalist id="khlist"></datalist>
+  <button class="pri" id="go">Find</button>
+  <button id="loc" title="Show my location">📍 Me</button>
+  <button id="here" title="Which khasra am I standing in?">Where am I?</button>
+  <button id="alignBtn" title="Line up this village's parcels with the satellite image">Align</button>
+</header>
+<div id="note"></div>
+<div id="wrap">
+  <div id="map"></div>
+  <div id="align" hidden>
+    <b>Align village map</b>
+    <div class="mut">Drag the map with <b>Shift</b> held (or use the arrows) until parcel lines sit on the field boundaries. Start with the village settlement and roads.</div>
+    <div class="g"><span></span><button data-m="0,1">▲</button><span></span>
+      <button data-m="-1,0">◀</button><select id="step"><option value="5">5 m</option><option value="25" selected>25 m</option><option value="100">100 m</option><option value="500">500 m</option></select><button data-m="1,0">▶</button>
+      <span></span><button data-m="0,-1">▼</button><span></span></div>
+    <div class="g"><button data-r="-1">⟲ rotate</button><button data-r="1">⟳ rotate</button><select id="rstep"><option value="0.2">0.2°</option><option value="1" selected>1°</option><option value="5">5°</option></select>
+      <button data-s="-1">− smaller</button><button data-s="1">+ larger</button><select id="sstep"><option value="0.002">0.2%</option><option value="0.01" selected>1%</option><option value="0.05">5%</option></select></div>
+    <div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px">
+      <b>Pins (easiest)</b>
+      <div class="mut" id="pinHelp">Press “Add pin”, tap a feature on the <b>red parcel map</b> (road junction, canal crossing, abadi corner), then tap the <b>same place on the satellite image</b>. Add a pin <b>wherever lines are off</b> – from 3 pins on, the map bends locally so each pin matches exactly. 10–20 pins spread over the village works best.</div>
+      <div class="g" style="grid-template-columns:1fr 1fr"><button id="pinAdd">+ Add pin</button><button id="pinClear">Undo last pin</button></div>
+      <div id="pinList" class="mut"></div>
+    </div>
+    <div id="astat" class="mut"></div>
+    <div class="g" style="grid-template-columns:1fr 1fr 1fr"><button id="aReset">Reset</button><button id="aCancel">Close</button><button class="pri" id="aSave">Save</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const map = L.map('map').setView([27.93, 72.92], 13);
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(map);
+const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom: 20, maxNativeZoom: 18}).addTo(map);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'});
+L.control.layers({'Satellite': sat, 'Street map': osm}, {'Place names': labels}).addTo(map);
+L.control.scale({imperial: false}).addTo(map);
+
+let villages = [], cur = null, raw = null, al = null, saved = null, layer = null, byKh = {}, hl = null;
+let me = null, meAcc = null, lastPos = null, aligning = false;
+const labelLayer = L.layerGroup().addTo(map);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ID = {dx: 0, dy: 0, rot: 0, scale: 1};
+
+// ---- similarity transform in a local metric frame around the village centre
+let c0 = [0, 0];
+function tf(lon, lat) {
+  const k = Math.cos(c0[1] * Math.PI / 180) * 111320, m = 110540;
+  const x = (lon - c0[0]) * k, y = (lat - c0[1]) * m, r = al.rot * Math.PI / 180;
+  let X = al.scale * (x * Math.cos(r) - y * Math.sin(r)) + al.dx, Y = al.scale * (x * Math.sin(r) + y * Math.cos(r)) + al.dy;
+  const b = bend(X, Y); X += b[0]; Y += b[1];
+  return [c0[0] + X / k, c0[1] + Y / m];
+}
+// local bend: each pin pulls nearby map points onto its true position; effect fades with distance (~R m)
+let pinRes = [];
+const BEND_R = 700;
+function bend(X, Y) {
+  if (!pinRes.length) return [0, 0];
+  let sw = 1 / (BEND_R * BEND_R), sx = 0, sy = 0;
+  for (const p of pinRes) { const d2 = (X - p.X) ** 2 + (Y - p.Y) ** 2, w = 1 / (d2 + 1); sw += w; sx += w * p.r[0]; sy += w * p.r[1]; }
+  return [sx / sw, sy / sw];
+}
+function simOf(raw) { const r = al.rot * Math.PI / 180;
+  return [al.scale * (raw[0] * Math.cos(r) - raw[1] * Math.sin(r)) + al.dx, al.scale * (raw[0] * Math.sin(r) + raw[1] * Math.cos(r)) + al.dy]; }
+function computeRes() { pinRes = pins.length >= 3 ? pins.map(p => { const X = simOf(p.raw); return {X: X[0], Y: X[1], r: [p.tgt[0] - X[0], p.tgt[1] - X[1]]}; }) : []; }
+function tfGeom(g) {
+  const ring = r => r.map(p => tf(p[0], p[1]));
+  return g.type === 'Polygon' ? {type: 'Polygon', coordinates: g.coordinates.map(ring)}
+                              : {type: 'MultiPolygon', coordinates: g.coordinates.map(pl => pl.map(ring))};
+}
+
+fetch('data/villages.json').then(r => r.json()).then(v => {
+  villages = v;
+  $('vill').innerHTML = v.map(x => `<option value="${x.id}">${esc(x.name_en)} – ${esc(x.name_hi)}</option>`).join('');
+  let s = null; try { s = localStorage.getItem('village'); } catch (e) {}
+  loadVillage(v.find(x => x.id === s) ? s : v[0].id);
+});
+$('vill').onchange = e => loadVillage(e.target.value);
+
+async function loadVillage(id) {
+  cur = villages.find(v => v.id === id); $('vill').value = id;
+  try { localStorage.setItem('village', id); } catch (e) {}
+  raw = await (await fetch('data/' + cur.file)).json();
+  const b = cur.bounds; c0 = [(b[1] + b[3]) / 2, (b[0] + b[2]) / 2];
+  saved = null; try { const r = await fetch('data/align/' + id + '.json'); if (r.ok) saved = await r.json(); } catch (e) {}
+  al = Object.assign({}, ID, saved || {}); delete al.pins;
+  pins = (saved && saved.pins ? saved.pins : []).map(p => ({raw: [p[0], p[1]], tgt: [p[2], p[3]]})); computeRes();
+  draw(true); setNote();
+}
+function setNote() {
+  $('note').textContent = saved
+    ? `⚠ Parcel positions approximate – aligned by eye (saved ${saved.saved}). Not a legal demarcation; use for finding and visiting land only.`
+    : (cur.method && !cur.method.startsWith('coarse')
+      ? `Auto-aligned (${cur.method}; about ±${cur.accuracy_m} m). Not a legal demarcation. Use “Align → pins” to fine-tune if a known plot is off.`
+      : `⚠ ${cur.name_en} is NOT yet aligned – positions may be off by hundreds of metres. Press “Align” and line the parcels up with the fields first.`);
+}
+function draw(fit) {
+  if (layer) map.removeLayer(layer); labelLayer.clearLayers(); byKh = {}; hl = null;
+  const gj = {type: 'FeatureCollection', features: raw.features.map(f => {
+    const [lo, la] = tf(f.properties.lon, f.properties.lat);
+    return {type: 'Feature', geometry: tfGeom(f.geometry), properties: Object.assign({}, f.properties, {lon: lo, lat: la})}; })};
+  layer = L.geoJSON(gj, {
+    style: {color: aligning ? '#ff3b3b' : '#00e5ff', weight: aligning ? 1.2 : 1.5, fillOpacity: aligning ? 0 : 0.04},
+    onEachFeature: (f, l) => { byKh[f.properties.khasra] = l; l.on('click', () => { if (!aligning) openParcel(l); }); }
+  }).addTo(map);
+  if (fit) {
+    $('khlist').innerHTML = Object.keys(byKh).sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b)).map(k => `<option value="${esc(k)}">`).join('');
+    map.fitBounds(layer.getBounds());
+  }
+  updateLabels(); $('astat').textContent = `shift ${al.dx.toFixed(0)} m E, ${al.dy.toFixed(0)} m N · rotation ${al.rot.toFixed(1)}° · scale ${(al.scale * 100).toFixed(1)}%`;
+}
+function updateLabels() {
+  labelLayer.clearLayers(); if (!layer || map.getZoom() < 16) return;
+  const b = map.getBounds(); let n = 0;
+  layer.eachLayer(l => { const p = l.feature.properties; const ll = L.latLng(p.lat, p.lon);
+    if (n < 400 && b.contains(ll)) { n++; labelLayer.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'lbl', interactive: false}).setLatLng(ll).setContent(esc(p.khasra))); } });
+}
+map.on('moveend zoomend', updateLabels);
+
+function openParcel(l) {
+  const p = l.feature.properties;
+  if (hl) hl.setStyle({color: '#00e5ff', weight: 1.5, fillOpacity: 0.04});
+  hl = l; l.setStyle({color: '#ffd400', weight: 3.5, fillOpacity: 0.15}); l.bringToFront();
+  const dest = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+  const html = `<div class="pop"><h3>Khasra ${esc(p.khasra)}</h3>
+    <div class="mut">${esc(cur.name_en)} (${esc(cur.name_hi)}), Kolayat · traced area ≈ ${(p.area_m2 * al.scale * al.scale / 10000).toFixed(2)} ha<br>${dest}${saved ? '' : '<br><b>Village not aligned yet – location unreliable</b>'}</div>
+    <div class="btns">
+      <a class="b nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving">🚗 Navigate</a>
+      <a class="b" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=map&center=${dest}&zoom=18&basemap=satellite">Google satellite</a>
+      <button class="b" data-kh="${esc(p.khasra)}" onclick="liveDetails(this)">Live record</button>
+    </div><div class="live" hidden></div></div>`;
+  l.bindPopup(html, {maxWidth: 320}).openPopup(L.latLng(p.lat, p.lon));
+}
+function liveDetails(btn) {
+  const kh = btn.dataset.kh, box = btn.closest('.pop').querySelector('.live'); box.hidden = false; box.textContent = 'Fetching from BhuNaksha…';
+  fetch(`/api/plot?village=${encodeURIComponent(cur.id)}&khasra=${encodeURIComponent(kh)}`).then(r => r.json()).then(d => {
+    if (d.error) { box.textContent = d.error; return; }
+    if (!d.found) { box.textContent = 'No record found on BhuNaksha for this khasra.'; return; }
+    box.innerHTML = Object.entries(d.fields).map(([k, v]) => `<div><b>${esc(k)}</b>: ${esc(v)}</div>`).join('') +
+      d.record_lines.map(x => `<div>${esc(x)}</div>`).join('') +
+      `<div style="margin-top:6px"><a target="_blank" rel="noopener" href="${esc(d.nakal)}">Official Nakal (BhuNaksha) ↗</a></div>
+       <div class="mut">Shown live from BhuNaksha; not saved anywhere. Verify on Apna Khata before relying on it.</div>`;
+  }).catch(() => box.textContent = 'Could not reach the local server.');
+}
+$('go').onclick = () => { const k = $('kh').value.trim(); const l = byKh[k];
+  if (!l) { alert('Khasra ' + k + ' not found on this village map. Check the number (e.g. 566/125).'); return; }
+  map.fitBounds(l.getBounds(), {maxZoom: 17}); openParcel(l); };
+$('kh').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
+
+// ---- GPS
+function startLocate(then) {
+  if (!navigator.geolocation) { alert('Location not available in this browser.'); return; }
+  navigator.geolocation.watchPosition(pos => {
+    const ll = [pos.coords.latitude, pos.coords.longitude]; lastPos = ll;
+    if (!me) { me = L.circleMarker(ll, {radius: 7, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1}).addTo(map);
+               meAcc = L.circle(ll, {radius: pos.coords.accuracy, color: '#1a73e8', weight: 1, fillOpacity: 0.1}).addTo(map); map.setView(ll, 17); }
+    else { me.setLatLng(ll); meAcc.setLatLng(ll).setRadius(pos.coords.accuracy); }
+    if (then) { const f = then; then = null; f(ll); }
+  }, err => alert('Location error: ' + err.message + (location.protocol !== 'https:' && location.hostname !== 'localhost' ? ' (phones need the https:// address)' : '')),
+  {enableHighAccuracy: true, maximumAge: 5000});
+}
+$('loc').onclick = () => startLocate();
+$('here').onclick = () => {
+  const find = ll => { let hit = null;
+    layer.eachLayer(l => { if (!hit && inside([ll[1], ll[0]], l.feature.geometry)) hit = l; });
+    if (hit) openParcel(hit); else alert('You are not inside any parcel of ' + cur.name_en + ' on this map.'); };
+  lastPos ? find(lastPos) : startLocate(find);
+};
+function inside(pt, g) {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  return polys.some(rings => { let c = false; const r = rings[0];
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      if (((r[i][1] > pt[1]) !== (r[j][1] > pt[1])) && (pt[0] < (r[j][0] - r[i][0]) * (pt[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0])) c = !c; }
+    return c; });
+}
+
+// ---- Align mode
+let redraw = null;
+const schedule = () => { clearTimeout(redraw); redraw = setTimeout(() => draw(false), 60); };
+$('alignBtn').onclick = () => { aligning = true; $('align').hidden = false; map.closePopup(); draw(false); showPins(); };
+$('aCancel').onclick = () => { pinStage = 0; pinLayer.clearLayers(); $('pinList').innerHTML = ''; aligning = false; $('align').hidden = true;
+  al = Object.assign({}, ID, saved || {}); delete al.pins; pins = (saved && saved.pins ? saved.pins : []).map(p => ({raw: [p[0], p[1]], tgt: [p[2], p[3]]})); computeRes(); draw(false); };
+$('aReset').onclick = () => { al = Object.assign({}, ID); pins = []; computeRes(); pinLayer.clearLayers(); $('pinList').innerHTML = ''; draw(false); };
+document.querySelectorAll('#align [data-m]').forEach(b => b.onclick = () => {
+  const [mx, my] = b.dataset.m.split(',').map(Number), s = +$('step').value; al.dx += mx * s; al.dy += my * s; schedule(); });
+document.querySelectorAll('#align [data-r]').forEach(b => b.onclick = () => { al.rot += +b.dataset.r * +$('rstep').value; schedule(); });
+document.querySelectorAll('#align [data-s]').forEach(b => b.onclick = () => { al.scale *= 1 + +b.dataset.s * +$('sstep').value; schedule(); });
+$('aSave').onclick = async () => {
+  const r = await fetch('/api/align', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(Object.assign({village: cur.id}, al, {pins: pins.map(p => [p.raw[0], p.raw[1], p.tgt[0], p.tgt[1]])}))});
+  if ((await r.json()).ok) { saved = Object.assign({}, al, {saved: new Date().toISOString().slice(0, 16).replace('T', ' ')});
+    pinStage = 0; pinLayer.clearLayers(); $('pinList').innerHTML = ''; aligning = false; $('align').hidden = true; draw(false); setNote(); alert('Alignment saved for ' + cur.name_en + '.'); }
+  else alert('Could not save (is the local server running?)');
+};
+// ---- Control-point pins: map point (raw, untransformed) -> true point; least-squares similarity fit
+let pins = [], pinStage = 0, pinRaw = null; const pinLayer = L.layerGroup().addTo(map);
+const K = () => [Math.cos(c0[1] * Math.PI / 180) * 111320, 110540];
+const toM = ll => { const [k, m] = K(); return [(ll.lng - c0[0]) * k, (ll.lat - c0[1]) * m]; };
+const fromM = p => { const [k, m] = K(); return L.latLng(c0[1] + p[1] / m, c0[0] + p[0] / k); };
+function invCur(Xd) {  // displayed metres -> raw metres (undo local bend, then the overall fit)
+  let X = Xd.slice(); for (let i = 0; i < 8; i++) { const bb = bend(X[0], X[1]); X = [Xd[0] - bb[0], Xd[1] - bb[1]]; }
+  const r = -al.rot * Math.PI / 180, x = (X[0] - al.dx) / al.scale, y = (X[1] - al.dy) / al.scale;
+  return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
+}
+function fitPins() {
+  if (pins.length === 1) { const X = simOf(pins[0].raw); al.dx += pins[0].tgt[0] - X[0]; al.dy += pins[0].tgt[1] - X[1]; computeRes(); draw(false); showPins(); return; }
+  if (pins.length < 2) return;
+  const n = pins.length, mx = [0, 0], my = [0, 0];
+  pins.forEach(p => { mx[0] += p.raw[0] / n; mx[1] += p.raw[1] / n; my[0] += p.tgt[0] / n; my[1] += p.tgt[1] / n; });
+  let a = 0, b = 0, sx = 0;
+  pins.forEach(p => { const x = [p.raw[0] - mx[0], p.raw[1] - mx[1]], y = [p.tgt[0] - my[0], p.tgt[1] - my[1]];
+    a += x[0] * y[0] + x[1] * y[1]; b += x[0] * y[1] - x[1] * y[0]; sx += x[0] * x[0] + x[1] * x[1]; });
+  const th = Math.atan2(b, a), s = Math.hypot(a, b) / sx;
+  al.rot = th * 180 / Math.PI; al.scale = s;
+  al.dx = my[0] - s * (mx[0] * Math.cos(th) - mx[1] * Math.sin(th)); al.dy = my[1] - s * (mx[0] * Math.sin(th) + mx[1] * Math.cos(th));
+  computeRes(); draw(false); showPins();
+}
+function showPins() {
+  pinLayer.clearLayers();
+  const res = pins.map((p, i) => {
+    const X = simOf(p.raw);
+    L.circleMarker(fromM(p.tgt), {radius: 6, color: '#fff', weight: 2, fillColor: '#00c853', fillOpacity: 1}).bindTooltip('pin ' + (i + 1)).addTo(pinLayer);
+    L.polyline([fromM(X), fromM(p.tgt)], {color: '#00c853', weight: 2, dashArray: '4 4'}).addTo(pinLayer);
+    return Math.hypot(X[0] - p.tgt[0], X[1] - p.tgt[1]); });
+  $('pinList').innerHTML = pins.length ? res.map((e, i) => `pin ${i + 1}: corrected by ${e.toFixed(0)} m`).join('<br>') +
+    (pins.length >= 3 ? `<br>Map is now bent so every pin matches exactly (numbers above = correction applied at each pin).` : '') : '';
+}
+$('pinAdd').onclick = () => { pinStage = 1; $('pinHelp').innerHTML = '<b>Step 1:</b> tap the feature on the <b>red parcel map</b>.'; };
+$('pinClear').onclick = () => { pins.pop(); pinStage = 0; pins.length >= 2 ? fitPins() : (computeRes(), draw(false), showPins()); };
+map.on('click', e => {
+  if (!aligning || !pinStage) return;
+  if (pinStage === 1) { pinRaw = invCur(toM(e.latlng)); pinStage = 2;
+    L.circleMarker(e.latlng, {radius: 6, color: '#fff', weight: 2, fillColor: '#ff3b3b', fillOpacity: 1}).addTo(pinLayer);
+    $('pinHelp').innerHTML = '<b>Step 2:</b> now tap the <b>same place on the satellite image</b>.'; }
+  else { pins.push({raw: pinRaw, tgt: toM(e.latlng)}); pinStage = 0;
+    $('pinHelp').innerHTML = pins.length < 2 ? 'Pin saved. Add at least one more, far from the first.' : 'Fitted. Add more pins spread across the village to improve; then Save.';
+    pins.length >= 2 ? fitPins() : showPins(); }
+});
+// Shift + drag moves the parcel layer instead of the map
+let dragFrom = null;
+map.on('mousedown', e => { if (aligning && e.originalEvent.shiftKey) { dragFrom = e.latlng; map.dragging.disable(); } });
+map.on('mousemove', e => { if (!dragFrom) return;
+  const k = Math.cos(c0[1] * Math.PI / 180) * 111320;
+  al.dx += (e.latlng.lng - dragFrom.lng) * k; al.dy += (e.latlng.lat - dragFrom.lat) * 110540; dragFrom = e.latlng; schedule(); });
+map.on('mouseup', () => { if (dragFrom) { dragFrom = null; map.dragging.enable(); } });
+</script>
+</body>
+</html>

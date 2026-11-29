@@ -1,0 +1,36 @@
+[
+ {
+  "id": "deh",
+  "name_en": "Deh",
+  "name_hi": "डेह",
+  "gisCode": "0204415690621723834001",
+  "levels": "02,044,1569,06217,23834,001,",
+  "file": "deh.geojson",
+  "accuracy_m": 30,
+  "method": "field-pattern match + best-fit refine",
+  "bounds": [
+   27.876188,
+   72.843974,
+   27.945051,
+   72.938794
+  ],
+  "parcels": 518
+ },
+ {
+  "id": "gangapura",
+  "name_en": "Gangapura",
+  "name_hi": "गंगापुरा",
+  "gisCode": "0204415640621323799001",
+  "levels": "02,044,1564,06213,23799,001,",
+  "file": "gangapura.geojson",
+  "accuracy_m": 30,
+  "method": "road match (OSM) + best-fit refine",
+  "bounds": [
+   27.902406,
+   72.88312,
+   28.002491,
+   72.966596
+  ],
+  "parcels": 1047
+ }
+]
