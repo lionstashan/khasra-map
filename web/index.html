@@ -172,13 +172,14 @@ function openParcel(l) {
 function liveDetails(btn) {
   const kh = btn.dataset.kh, box = btn.closest('.pop').querySelector('.live'); box.hidden = false; box.textContent = 'Fetching from BhuNaksha…';
   fetch(`/api/plot?village=${encodeURIComponent(cur.id)}&khasra=${encodeURIComponent(kh)}`).then(r => r.json()).then(d => {
-    if (d.error) { box.textContent = d.error; return; }
+    const nakal = `https://bhunaksha.rajasthan.gov.in/Viewmap/08/plotreportRJ.jsp?state=08&giscode=${encodeURIComponent(cur.gisCode)}&plotno=${encodeURIComponent(kh)}`;
+    if (d.error) { box.innerHTML = `Server could not reach BhuNaksha (it may block non-Indian servers).<br><a target="_blank" rel="noopener" href="${esc(nakal)}"><b>Open the official Nakal for khasra ${esc(kh)} ↗</b></a><div class="mut">Opens directly from your phone/computer.</div>`; return; }
     if (!d.found) { box.textContent = 'No record found on BhuNaksha for this khasra.'; return; }
     box.innerHTML = Object.entries(d.fields).map(([k, v]) => `<div><b>${esc(k)}</b>: ${esc(v)}</div>`).join('') +
       d.record_lines.map(x => `<div>${esc(x)}</div>`).join('') +
       `<div style="margin-top:6px"><a target="_blank" rel="noopener" href="${esc(d.nakal)}">Official Nakal (BhuNaksha) ↗</a></div>
        <div class="mut">Shown live from BhuNaksha; not saved anywhere. Verify on Apna Khata before relying on it.</div>`;
-  }).catch(() => box.textContent = 'Could not reach the local server.');
+  }).catch(() => { box.innerHTML = `<a target="_blank" rel="noopener" href="https://bhunaksha.rajasthan.gov.in/Viewmap/08/plotreportRJ.jsp?state=08&giscode=${encodeURIComponent(cur.gisCode)}&plotno=${encodeURIComponent(kh)}">Open the official Nakal ↗</a>`; });
 }
 $('go').onclick = () => { const k = $('kh').value.trim(); const l = byKh[k];
   if (!l) { alert('Khasra ' + k + ' not found on this village map. Check the number (e.g. 566/125).'); return; }

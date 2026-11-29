@@ -30,7 +30,7 @@ def bn_get(path, **params):
         wait = 1.0 - (time.time() - _last[0])
         if wait > 0: time.sleep(wait)
         _last[0] = time.time()
-    r = SESSION.get(BN + path, params=params, timeout=45); r.raise_for_status(); return r.json()
+    r = SESSION.get(BN + path, params=params, timeout=15); r.raise_for_status(); return r.json()
 
 
 def plot_details(vid, khasra):
