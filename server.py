@@ -35,7 +35,13 @@ def bn_get(path, **params):
         r = SESSION.get(RELAY_URL, params=dict(levels=params["levels"], plotno=params["plotno"]),
                         headers={"x-relay-key": RELAY_KEY}, timeout=30)
         r.raise_for_status(); return r.json()
-    r = SESSION.get(BN + path, params=params, timeout=15); r.raise_for_status(); return r.json()
+    for attempt in range(2):                       # BhuNaksha needs a viewer session (cookies); (re)open it when missing/expired
+        if attempt or "JSESSIONID" not in SESSION.cookies:
+            SESSION.get(BN, timeout=15)
+        r = SESSION.get(BN + path, params=params, timeout=15, allow_redirects=False,
+                        headers={"Referer": BN, "X-Requested-With": "XMLHttpRequest"})
+        if r.status_code == 200 and r.text.lstrip().startswith("{"): return r.json()
+    raise RuntimeError(f"BhuNaksha answered {r.status_code} without data")
 
 
 def plot_details(vid, khasra):

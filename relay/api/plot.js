@@ -2,6 +2,7 @@
 // Only answers requests carrying the shared RELAY_KEY; fetches one parcel record and returns it unchanged.
 // Nothing is stored or logged.
 const BN = "https://bhunaksha.rajasthan.gov.in/Viewmap/ScalarDatahandler";
+const VIEWER = "https://bhunaksha.rajasthan.gov.in/Viewmap/";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -16,10 +17,18 @@ export default async function handler(req, res) {
     catch (e) { return res.json({ reachable: false, error: String(e.name), ms: Date.now() - t, region: process.env.VERCEL_REGION }); }
   }
   const url = `${BN}?OP=5&state=08&levels=${encodeURIComponent(levels)}&plotno=${encodeURIComponent(plotno)}`;
+  const UA = "Mozilla/5.0 (khasra-map relay; low volume)";
   try {
-    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (khasra-map relay; low volume)" }, signal: AbortSignal.timeout(20000) });
+    // BhuNaksha now needs a viewer session (JSESSIONID / bhu_token cookies) before it answers data requests.
+    const home = await fetch(VIEWER, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) });
+    const cookie = (home.headers.getSetCookie ? home.headers.getSetCookie() : [home.headers.get("set-cookie") || ""])
+      .map(c => c.split(";")[0]).filter(Boolean).join("; ");
+    const r = await fetch(url, { headers: { "User-Agent": UA, "Cookie": cookie, "Referer": VIEWER, "X-Requested-With": "XMLHttpRequest" },
+                                 redirect: "manual", signal: AbortSignal.timeout(20000) });
     const body = await r.text();
-    res.status(r.ok ? 200 : 502).setHeader("Content-Type", "application/json; charset=utf-8").send(body);
+    const ok = r.status === 200 && body.trim().startsWith("{");
+    if (!ok) return res.status(502).json({ error: `BhuNaksha answered ${r.status} without data` });
+    res.status(200).setHeader("Content-Type", "application/json; charset=utf-8").send(body);
   } catch (e) {
     res.status(502).json({ error: "BhuNaksha not reachable from relay: " + e.name });
   }
