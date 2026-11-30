@@ -14,7 +14,9 @@
    27.945051,
    72.938794
   ],
-  "parcels": 518
+  "parcels": 518,
+  "tehsil": "Kolayat",
+  "district": "Bikaner"
  },
  {
   "id": "gangapura",
@@ -31,6 +33,27 @@
    28.002491,
    72.966596
   ],
-  "parcels": 1047
+  "parcels": 1047,
+  "tehsil": "Kolayat",
+  "district": "Bikaner"
+ },
+ {
+  "id": "jaleu_badi",
+  "name_en": "Jaleu Badi",
+  "name_hi": "जालेऊ बड़ी",
+  "gisCode": "0323101750070402140001",
+  "levels": "03,231,0175,00704,02140,001,",
+  "file": "jaleu_badi.geojson",
+  "accuracy_m": 25,
+  "method": "road match (OSM)",
+  "bounds": [
+   28.084379,
+   74.617329,
+   28.137204,
+   74.679563
+  ],
+  "parcels": 682,
+  "tehsil": "Ratangarh",
+  "district": "Churu"
  }
 ]
