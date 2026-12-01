@@ -27,13 +27,19 @@ input{width:9em}button{cursor:pointer}button.pri{background:var(--acc);color:#ff
 .pop .live{margin-top:8px;font-size:13px;max-height:180px;overflow:auto;border-top:1px solid #e3e6ea;padding-top:6px}
 .lbl{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;font-size:11px;text-shadow:0 0 3px #000,0 0 2px #000}
 .lbl:before{display:none}
+#vsel{position:relative}#vsel summary{cursor:pointer;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);list-style:none}
+#vsel summary::-webkit-details-marker{display:none}
+#vlist{position:absolute;z-index:1100;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:4px;min-width:250px;box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:14px}
+#vlist label{display:flex;gap:8px;align-items:center;padding:4px 0}#vlist .sw{width:12px;height:12px;border-radius:2px;display:inline-block}
+#vlist .mut{color:var(--mut);font-size:12px}
 @media (max-width:600px){#align{left:10px;right:10px;width:auto;top:auto;bottom:10px}}
 </style>
 </head>
 <body>
 <header>
   <b>Khasra Map</b>
-  <select id="vill" aria-label="Village"></select>
+  <select id="vill" aria-label="Active village" title="Active village (search, live record, align)"></select>
+  <details id="vsel"><summary>🗺 Villages ▾</summary><div id="vlist"></div></details>
   <input id="kh" list="khlist" placeholder="Khasra no." aria-label="Khasra number" autocomplete="off">
   <datalist id="khlist"></datalist>
   <button class="pri" id="go">Find</button>
@@ -70,7 +76,48 @@ const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Wo
 const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
   {maxZoom: 20, maxNativeZoom: 18}).addTo(map);
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'});
-L.control.layers({'Satellite': sat, 'Street map': osm}, {'Place names': labels}).addTo(map);
+const layersCtl = L.control.layers({'Satellite': sat, 'Street map': osm}, {'Place names': labels}).addTo(map);
+// Kolayat lake (Kapil Sarovar) catchment – traced from NIH Roorkee study (2024-25), drawn under the parcels and not clickable
+const catchments = [];   // [{name, geom}] – used to tell, in the parcel popup, which catchment a khasra lies in
+map.createPane('catch'); map.getPane('catch').style.zIndex = 350; map.getPane('catch').style.pointerEvents = 'none';
+fetch('data/kolayat_catchment.geojson').then(r => r.json()).then(gj => {
+  const catchLayer = L.layerGroup().addTo(map);
+  const poly = L.geoJSON(gj, {pane: 'catch', interactive: false,
+    style: {color: '#ffd400', weight: 3, dashArray: '8 6', fillColor: '#ffd400', fillOpacity: 0.08}}).addTo(catchLayer);
+  catchLayer.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'lbl', interactive: false, pane: 'catch'})
+    .setLatLng([27.872, 72.965]).setContent('Kolayat lake catchment · 2,562 ha<br><small>NIH Roorkee 2024-25 (approx.)</small>'));
+  gj.features.forEach(f => catchments.push({name: 'Kolayat lake catchment (NIH)', geom: f.geometry}));
+  layersCtl.addOverlay(catchLayer, 'Kolayat lake catchment (NIH)');
+}).catch(() => {});
+fetch('data/gangapura_dam.geojson').then(r => r.json()).then(gj => {
+  const g = L.layerGroup().addTo(map);
+  L.geoJSON(gj, {pane: 'catch', interactive: false, style: f => f.properties.kind === 'submergence'
+    ? {color: '#1e6bff', weight: 3, fillColor: '#1e6bff', fillOpacity: 0.25}
+    : {color: '#ff3b3b', weight: 3, dashArray: '8 6', fillColor: '#ff3b3b', fillOpacity: 0.05}}).addTo(g);
+  g.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'lbl', interactive: false, pane: 'catch'})
+    .setLatLng([27.925, 72.935]).setContent('Gangapura dam catchment · 7,622 ha'));
+  g.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'lbl', interactive: false, pane: 'catch'})
+    .setLatLng([27.9575, 72.897]).setContent('Submergence · 208 ha'));
+  gj.features.forEach(f => catchments.push({name: f.properties.kind === 'submergence' ? 'Gangapura dam SUBMERGENCE area' : 'Gangapura dam catchment', geom: f.geometry}));
+  layersCtl.addOverlay(g, 'Gangapura dam catchment & submergence');
+}).catch(() => {});
+// Land type from the live record's holder line (Deh, Gangapura): johad / stream / gair mumkin / other government land
+const LT = {johad: ['#1e6bff', 'जोहड़ (johad)'], stream: ['#4fc3f7', 'नाला / नदी (stream)'],
+            gair_mumkin: ['#ff7a00', 'गैर मुमकिन'], gochar_oran: ['#7cb342', 'गोचर / ओरण'], govt: ['#9e9e9e', 'सरकार (govt land)']};
+map.createPane('ltype'); map.getPane('ltype').style.zIndex = 380; map.getPane('ltype').style.pointerEvents = 'none';
+fetch('data/landtype.geojson').then(r => r.json()).then(gj => {
+  const lt = L.geoJSON(gj, {pane: 'ltype', interactive: false, style: f => {
+    const c = (LT[f.properties.cat] || LT.govt)[0], strong = f.properties.cat !== 'govt';
+    return {color: c, weight: strong ? 2.5 : 1, fillColor: c, fillOpacity: strong ? 0.45 : 0.25}; }});
+  layersCtl.addOverlay(lt, 'Water & government land (Deh, Gangapura)');
+  const leg = L.control({position: 'bottomleft'});
+  leg.onAdd = () => { const d = L.DomUtil.create('div'); d.style.cssText = 'background:rgba(0,0,0,.65);color:#fff;padding:6px 8px;border-radius:6px;font-size:12px;line-height:1.5';
+    d.innerHTML = Object.values(LT).map(([c, t]) => `<div><span style="display:inline-block;width:12px;height:12px;background:${c};margin-right:6px;vertical-align:middle"></span>${t}</div>`).join('') +
+      '<div style="opacity:.7;margin-top:2px">From BhuNaksha holder line – confirm land type in jamabandi</div>'; return d; };
+  map.on('overlayadd', e => { if (e.layer === lt) leg.addTo(map); });
+  map.on('overlayremove', e => { if (e.layer === lt) leg.remove(); });
+  lt.addTo(map); leg.addTo(map);
+}).catch(() => {});
 L.control.scale({imperial: false}).addTo(map);
 
 let villages = [], cur = null, raw = null, al = null, saved = null, layer = null, byKh = {}, hl = null;
@@ -107,23 +154,68 @@ function tfGeom(g) {
                               : {type: 'MultiPolygon', coordinates: g.coordinates.map(pl => pl.map(ring))};
 }
 
+const ctxCache = {}, others = {}; let shown = null, othersToken = 0;
+const OTHER_COLOR = '#ff6ad5';
 fetch('data/villages.json').then(r => r.json()).then(v => {
   villages = v;
+  try { const s = JSON.parse(localStorage.getItem('shown') || 'null'); if (Array.isArray(s)) shown = new Set(s.filter(id => v.some(x => x.id === id))); } catch (e) {}
   $('vill').innerHTML = v.map(x => `<option value="${x.id}">${esc(x.name_en)} – ${esc(x.name_hi)}${x.tehsil ? ` (${esc(x.tehsil)})` : ""}</option>`).join('');
   let s = null; try { s = localStorage.getItem('village'); } catch (e) {}
   loadVillage(v.find(x => x.id === s) ? s : v[0].id);
 });
 $('vill').onchange = e => loadVillage(e.target.value);
 
-async function loadVillage(id) {
-  cur = villages.find(v => v.id === id); $('vill').value = id;
+async function loadCtx(id) {            // village parcels + its saved alignment (cached)
+  if (ctxCache[id]) return ctxCache[id];
+  const v = villages.find(x => x.id === id), b = v.bounds;
+  const r0 = await (await fetch('data/' + v.file)).json();
+  let sv = null; try { const r = await fetch('data/align/' + id + '.json'); if (r.ok) sv = await r.json(); } catch (e) {}
+  return ctxCache[id] = {v, raw: r0, c0: [(b[1] + b[3]) / 2, (b[0] + b[2]) / 2], saved: sv};
+}
+async function loadVillage(id, fit = true) {
+  if (aligning) $('aCancel').click();
+  const c = await loadCtx(id);
+  cur = c.v; $('vill').value = id; raw = c.raw; c0 = c.c0; saved = c.saved;
   try { localStorage.setItem('village', id); } catch (e) {}
-  raw = await (await fetch('data/' + cur.file)).json();
-  const b = cur.bounds; c0 = [(b[1] + b[3]) / 2, (b[0] + b[2]) / 2];
-  saved = null; try { const r = await fetch('data/align/' + id + '.json'); if (r.ok) saved = await r.json(); } catch (e) {}
+  if (!shown) shown = new Set(villages.filter(x => x.tehsil === cur.tehsil && x.district === cur.district).map(x => x.id));
+  shown.add(id);
   al = Object.assign({}, ID, saved || {}); delete al.pins;
   pins = (saved && saved.pins ? saved.pins : []).map(p => ({raw: [p[0], p[1]], tgt: [p[2], p[3]]})); computeRes();
-  draw(true); setNote();
+  draw(fit); setNote(); drawOthers();
+}
+// Parcels of another village, with that village's own alignment applied (temporarily swaps the transform state)
+function projected(c) {
+  const keep = [al, c0, pins, pinRes];
+  al = Object.assign({}, ID, c.saved || {}); delete al.pins; c0 = c.c0;
+  pins = (c.saved && c.saved.pins ? c.saved.pins : []).map(p => ({raw: [p[0], p[1]], tgt: [p[2], p[3]]})); computeRes();
+  try {
+    return {type: 'FeatureCollection', features: c.raw.features.map(f => { const [lo, la] = tf(f.properties.lon, f.properties.lat);
+      return {type: 'Feature', geometry: tfGeom(f.geometry), properties: Object.assign({}, f.properties, {lon: lo, lat: la})}; })};
+  } finally { [al, c0, pins, pinRes] = keep; }
+}
+async function drawOthers() {
+  const tok = ++othersToken;
+  for (const id of Object.keys(others)) { map.removeLayer(others[id]); delete others[id]; }
+  for (const id of shown) {
+    if (id === cur.id) continue;
+    const c = await loadCtx(id); if (tok !== othersToken) return;
+    others[id] = L.geoJSON(projected(c), {style: {color: OTHER_COLOR, weight: 1.2, fillOpacity: 0.03},
+      onEachFeature: (f, l) => l.on('click', async () => { if (aligning) return;
+        await loadVillage(id, false); const t = byKh[f.properties.khasra]; if (t) openParcel(t); })}).addTo(map);
+  }
+  updateLabels(); renderVsel();
+}
+function renderVsel() {
+  $('vlist').innerHTML = villages.map(x => `<label><input type="checkbox" data-v="${x.id}" ${shown.has(x.id) ? 'checked' : ''} ${x.id === cur.id ? 'disabled' : ''}>
+    <span class="sw" style="background:${x.id === cur.id ? '#00e5ff' : OTHER_COLOR}"></span>${esc(x.name_en)} – ${esc(x.name_hi)}
+    <span class="mut">${esc(x.tehsil || '')}${x.id === cur.id ? ' · active' : ''}</span></label>`).join('') +
+    `<div class="mut" style="margin:4px 0 6px">Tap any parcel to make its village active. Catchment layers: layers button (top right).</div>
+     <button id="vfit" style="width:100%">Zoom to all shown villages</button>`;
+  $('vlist').querySelectorAll('input[data-v]').forEach(cb => cb.onchange = () => {
+    cb.checked ? shown.add(cb.dataset.v) : shown.delete(cb.dataset.v);
+    try { localStorage.setItem('shown', JSON.stringify([...shown])); } catch (e) {}
+    drawOthers(); });
+  $('vfit').onclick = () => { let b = layer.getBounds(); Object.values(others).forEach(l => b.extend(l.getBounds())); map.fitBounds(b); $('vsel').open = false; };
 }
 function setNote() {
   $('note').textContent = saved
@@ -150,8 +242,8 @@ function draw(fit) {
 function updateLabels() {
   labelLayer.clearLayers(); if (!layer || map.getZoom() < 16) return;
   const b = map.getBounds(); let n = 0;
-  layer.eachLayer(l => { const p = l.feature.properties; const ll = L.latLng(p.lat, p.lon);
-    if (n < 400 && b.contains(ll)) { n++; labelLayer.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'lbl', interactive: false}).setLatLng(ll).setContent(esc(p.khasra))); } });
+  [layer, ...Object.values(others)].forEach(g => g.eachLayer(l => { const p = l.feature.properties; const ll = L.latLng(p.lat, p.lon);
+    if (n < 500 && b.contains(ll)) { n++; labelLayer.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'lbl', interactive: false}).setLatLng(ll).setContent(esc(p.khasra))); } }));
 }
 map.on('moveend zoomend', updateLabels);
 
@@ -160,8 +252,10 @@ function openParcel(l) {
   if (hl) hl.setStyle({color: '#00e5ff', weight: 1.5, fillOpacity: 0.04});
   hl = l; l.setStyle({color: '#ffd400', weight: 3.5, fillOpacity: 0.15}); l.bringToFront();
   const dest = `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+  const inC = catchments.filter(c => inside([p.lon, p.lat], c.geom)).map(c => c.name);
+  const cHtml = inC.length ? `<div style="margin-top:4px;color:#b00020"><b>💧 Inside: ${inC.map(esc).join(' · ')}</b></div>` : '';
   const html = `<div class="pop"><h3>Khasra ${esc(p.khasra)}</h3>
-    <div class="mut">${esc(cur.name_en)} (${esc(cur.name_hi)}), ${esc(cur.tehsil || '')} · traced area ≈ ${(p.area_m2 * al.scale * al.scale / 10000).toFixed(2)} ha<br>${dest}${(saved || !/^coarse/.test(cur.method || 'coarse')) ? '' : '<br><b>Village not aligned yet – location unreliable</b>'}</div>
+    <div class="mut">${esc(cur.name_en)} (${esc(cur.name_hi)}), ${esc(cur.tehsil || '')} · traced area ≈ ${(p.area_m2 * al.scale * al.scale / 10000).toFixed(2)} ha<br>${dest}${(saved || !/^coarse/.test(cur.method || 'coarse')) ? '' : '<br><b>Village not aligned yet – location unreliable</b>'}</div>${cHtml}
     <div class="btns">
       <a class="b nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving">🚗 Navigate</a>
       <a class="b" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=map&center=${dest}&zoom=18&basemap=satellite">Google satellite</a>
@@ -202,7 +296,10 @@ $('loc').onclick = () => startLocate();
 $('here').onclick = () => {
   const find = ll => { let hit = null;
     layer.eachLayer(l => { if (!hit && inside([ll[1], ll[0]], l.feature.geometry)) hit = l; });
-    if (hit) openParcel(hit); else alert('You are not inside any parcel of ' + cur.name_en + ' on this map.'); };
+    if (hit) { openParcel(hit); return; }
+    for (const [id, g] of Object.entries(others)) { let h = null; g.eachLayer(l => { if (!h && inside([ll[1], ll[0]], l.feature.geometry)) h = l; });
+      if (h) { const k = h.feature.properties.khasra; loadVillage(id, false).then(() => byKh[k] && openParcel(byKh[k])); return; } }
+    alert('You are not inside any parcel of the villages shown on this map.'); };
   lastPos ? find(lastPos) : startLocate(find);
 };
 function inside(pt, g) {
@@ -228,6 +325,7 @@ $('aSave').onclick = async () => {
   const r = await fetch('/api/align', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(Object.assign({village: cur.id}, al, {pins: pins.map(p => [p.raw[0], p.raw[1], p.tgt[0], p.tgt[1]])}))});
   if ((await r.json()).ok) { saved = Object.assign({}, al, {saved: new Date().toISOString().slice(0, 16).replace('T', ' ')});
+    saved.pins = pins.map(p => [p.raw[0], p.raw[1], p.tgt[0], p.tgt[1]]); if (ctxCache[cur.id]) ctxCache[cur.id].saved = saved;
     pinStage = 0; pinLayer.clearLayers(); $('pinList').innerHTML = ''; aligning = false; $('align').hidden = true; draw(false); setNote(); alert('Alignment saved for ' + cur.name_en + '.'); }
   else alert('Could not save (is the local server running?)');
 };
