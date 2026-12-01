@@ -55,5 +55,24 @@
   "parcels": 682,
   "tehsil": "Ratangarh",
   "district": "Churu"
+ },
+ {
+  "id": "kotri",
+  "name_en": "Kotri",
+  "name_hi": "कोटड़ी",
+  "gisCode": "0204415630620823781001",
+  "levels": "02,044,1563,06208,23781,001,",
+  "file": "kotri.geojson",
+  "accuracy_m": 30,
+  "method": "road match (OSM)",
+  "bounds": [
+   27.787241,
+   72.922295,
+   27.881836,
+   72.993099
+  ],
+  "parcels": 695,
+  "tehsil": "Kolayat",
+  "district": "Bikaner"
  }
 ]

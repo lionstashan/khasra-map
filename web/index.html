@@ -101,7 +101,7 @@ fetch('data/gangapura_dam.geojson').then(r => r.json()).then(gj => {
   gj.features.forEach(f => catchments.push({name: f.properties.kind === 'submergence' ? 'Gangapura dam SUBMERGENCE area' : 'Gangapura dam catchment', geom: f.geometry}));
   layersCtl.addOverlay(g, 'Gangapura dam catchment & submergence');
 }).catch(() => {});
-// Land type from the live record's holder line (Deh, Gangapura): johad / stream / gair mumkin / other government land
+// Land type from the live record's holder line (Deh, Gangapura, Kotri): johad / stream / gair mumkin / other government land
 const LT = {johad: ['#1e6bff', 'जोहड़ (johad)'], stream: ['#4fc3f7', 'नाला / नदी (stream)'],
             gair_mumkin: ['#ff7a00', 'गैर मुमकिन'], gochar_oran: ['#7cb342', 'गोचर / ओरण'], govt: ['#9e9e9e', 'सरकार (govt land)']};
 map.createPane('ltype'); map.getPane('ltype').style.zIndex = 380; map.getPane('ltype').style.pointerEvents = 'none';
@@ -109,7 +109,7 @@ fetch('data/landtype.geojson').then(r => r.json()).then(gj => {
   const lt = L.geoJSON(gj, {pane: 'ltype', interactive: false, style: f => {
     const c = (LT[f.properties.cat] || LT.govt)[0], strong = f.properties.cat !== 'govt';
     return {color: c, weight: strong ? 2.5 : 1, fillColor: c, fillOpacity: strong ? 0.45 : 0.25}; }});
-  layersCtl.addOverlay(lt, 'Water & government land (Deh, Gangapura)');
+  layersCtl.addOverlay(lt, 'Water & government land (Deh, Gangapura, Kotri)');
   const leg = L.control({position: 'bottomleft'});
   leg.onAdd = () => { const d = L.DomUtil.create('div'); d.style.cssText = 'background:rgba(0,0,0,.65);color:#fff;padding:6px 8px;border-radius:6px;font-size:12px;line-height:1.5';
     d.innerHTML = Object.values(LT).map(([c, t]) => `<div><span style="display:inline-block;width:12px;height:12px;background:${c};margin-right:6px;vertical-align:middle"></span>${t}</div>`).join('') +

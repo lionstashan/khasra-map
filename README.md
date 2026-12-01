@@ -1,4 +1,4 @@
-# Khasra Map (Deh, Gangapura – Kolayat; Jaleu Badi – Ratangarh)
+# Khasra Map (Deh, Gangapura, Kotri – Kolayat; Jaleu Badi – Ratangarh)
 
 A local web app that puts BhuNaksha village parcel maps for Kolayat tehsil on a satellite view. You can:
 - search for a khasra number,
