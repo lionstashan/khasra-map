@@ -74,5 +74,138 @@
   "parcels": 695,
   "tehsil": "Kolayat",
   "district": "Bikaner"
+ },
+ {
+  "id": "udasar",
+  "name_en": "Udasar",
+  "name_hi": "उदासर",
+  "gisCode": "0219612720402049642001",
+  "levels": "02,196,1272,04020,49642,001,",
+  "file": "udasar.geojson",
+  "accuracy_m": 150,
+  "method": "road match (OSM)",
+  "bounds": [
+   28.00872,
+   73.361885,
+   28.022911,
+   73.373675
+  ],
+  "parcels": 349,
+  "tehsil": "Bikaner",
+  "district": "Bikaner"
+ },
+ {
+  "id": "raisar",
+  "name_en": "Raisar",
+  "name_hi": "रायसर",
+  "gisCode": "0219612720508119077001",
+  "levels": "02,196,1272,05081,19077,001,",
+  "file": "raisar.geojson",
+  "accuracy_m": 60,
+  "method": "road match (OSM)",
+  "bounds": [
+   28.033929,
+   73.444404,
+   28.08111,
+   73.504206
+  ],
+  "parcels": 730,
+  "tehsil": "Bikaner",
+  "district": "Bikaner"
+ },
+ {
+  "id": "napasar",
+  "name_en": "Napasar",
+  "name_hi": "नापासर",
+  "gisCode": "0219612760506819044001",
+  "levels": "02,196,1276,05068,19044,001,",
+  "file": "napasar.geojson",
+  "accuracy_m": 40,
+  "method": "road match (OSM)",
+  "bounds": [
+   27.890362,
+   73.487068,
+   28.031099,
+   73.595733
+  ],
+  "parcels": 2609,
+  "tehsil": "Bikaner",
+  "district": "Bikaner"
+ },
+ {
+  "id": "gadhwala",
+  "name_en": "Gadhwala",
+  "name_hi": "गाढ़वाला",
+  "gisCode": "0219612720505719025001",
+  "levels": "02,196,1272,05057,19025,001,",
+  "file": "gadhwala.geojson",
+  "accuracy_m": 40,
+  "method": "road match (OSM)",
+  "bounds": [
+   27.937991,
+   73.431481,
+   28.011029,
+   73.498692
+  ],
+  "parcels": 1102,
+  "tehsil": "Bikaner",
+  "district": "Bikaner"
+ },
+ {
+  "id": "himtasar",
+  "name_en": "Himtasar",
+  "name_hi": "हिमतासर",
+  "gisCode": "0219612720508119113001",
+  "levels": "02,196,1272,05081,19113,001,",
+  "file": "himtasar.geojson",
+  "accuracy_m": 60,
+  "method": "road match (OSM)",
+  "bounds": [
+   28.002927,
+   73.406275,
+   28.053617,
+   73.525979
+  ],
+  "parcels": 1039,
+  "tehsil": "Bikaner",
+  "district": "Bikaner"
+ },
+ {
+  "id": "jodbeer",
+  "name_en": "Jodbeer",
+  "name_hi": "जोड़बीड़",
+  "gisCode": "0219612720505719032001",
+  "levels": "02,196,1272,05057,19032,001,",
+  "file": "jodbeer.geojson",
+  "accuracy_m": 40,
+  "method": "road match (OSM)",
+  "bounds": [
+   27.911167,
+   73.338427,
+   27.990728,
+   73.462226
+  ],
+  "parcels": 112,
+  "tehsil": "Bikaner",
+  "district": "Bikaner"
+ },
+ {
+  "id": "udayramsar",
+  "name_en": "Udairamsar",
+  "name_hi": "उदयरामसर",
+  "gisCode": "0219612720504419008001",
+  "levels": "02,196,1272,05044,19008,001,",
+  "file": "udayramsar.geojson",
+  "accuracy_m": 80,
+  "method": "road match (OSM)",
+  "bounds": [
+   27.940289,
+   73.253121,
+   28.029948,
+   73.377677
+  ],
+  "parcels": 2637,
+  "tehsil": "Bikaner",
+  "district": "Bikaner"
  }
 ]
